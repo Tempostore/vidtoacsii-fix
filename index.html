@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>EMOJI_ENGINE_PRO_v4.5_ULTRA</title>
+
+<style>
+:root {
+  --neon-pink: #ff0055;
+  --neon-cyan: #00f2ff;
+  --terminal-green: #00ff41;
+  --bg-black: #050505;
+  --panel-border: #222;
+}
+
+body {
+  background: var(--bg-black);
+  color: #fff;
+  font-family: 'Courier New', monospace;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+.app-container {
+  max-width: 1400px;
+  margin: 20px auto;
+  padding: 20px;
+  border: 1px solid var(--panel-border);
+  background: #0a0a0a;
+}
+
+.sidebar-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.controls-panel {
+  border-right: 1px solid var(--panel-border);
+  padding-right: 20px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.control-item { margin-bottom: 18px; }
+
+label { font-size: 0.8rem; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+
+select, input, button {
+  width: 100%;
+  background: #111;
+  border: 1px solid #333;
+  color: var(--neon-cyan);
+  padding: 10px;
+  margin-top: 5px;
+  font-family: monospace;
+  cursor: pointer;
+}
+
+button:hover { background: #222; border-color: var(--neon-cyan); }
+
+canvas {
+  display: block;
+  width: 100%;
+  border: 1px solid #222;
+  background: #000;
+}
+
+#visualizerCanvas {
+  height: 100px;
+  margin-top: 15px;
+  border: 1px dashed #333;
+}
+
+video { display: none; }
+.warning { color: var(--neon-pink); font-size: 0.7rem; margin-top: 4px; }
+.eq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+
+hr { border: 0; border-top: 1px solid #222; margin: 20px 0; }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+    <h2 style="color:var(--neon-cyan)">> EMOJI_ENGINE_ULTRA_v4.5</h2>
+
+    <div class="sidebar-layout">
+        <div class="controls-panel">
+            <div class="control-item">
+                <label>Video Source</label>
+                <input type="file" id="videoUpload" accept="video/*">
+            </div>
+
+            <div class="control-item">
+                <label>Pixel Density: <span id="resLabel">12px</span></label>
+                <input type="range" id="resSlider" min="4" max="50" step="2" value="12">
+                <div id="resWarning" class="warning" style="display:none">⚠ 4px mode is computationally expensive</div>
+            </div>
+
+            <div class="control-item">
+                <label>Mapping Algorithm</label>
+                <select id="emojiMode">
+                    <option value="full">FULL_EMOJI_MATRIX</option>
+                    <option value="ascii">ASCII_CLASSIC</option>
+                    <option value="bw">BINARY_SQUARES</option>
+                    <option value="glitch">GLITCH_CORE</option>
+                    <option value="thermal">THERMAL_SIGHT</option>
+                    <option value="ascii_blur">ASCII_BLUR</option>
+                </select>
+            </div>
+
+            <div class="control-item">
+                <label>Color Profile</label>
+                <select id="colorProfile">
+                    <option value="source">SOURCE</option>
+                    <option value="matrix">MATRIX</option>
+                    <option value="cyber">CYBER</option>
+                    <option value="mono">MONO</option>
+                </select>
+            </div>
+
+            <button id="playBtn">RUN_ENGINE</button>
+            <button id="exportBtn">EXPORT_FRAME</button>
+            <div class="eq-grid">
+                <button id="fullscreenFitBtn">FIT</button>
+                <button id="fullscreenStretchBtn">STRETCH</button>
+            </div>
+
+            <hr>
+            <label>Audio Visualization</label>
+            <select id="visType">
+                <option value="bars">Bars</option>
+                <option value="wave">Wave</option>
+            </select>
+            <input type="color" id="visColor" value="#00f2ff">
+            
+            <button id="toggleRainbow" style="margin-top:10px;">Rainbow OFF</button>
+            <label>Rainbow Speed</label>
+            <input type="range" id="rainbowSpeed" min="1" max="30" value="8">
+
+            <div class="eq-grid">
+                <div><label>Bass</label><input type="range" id="bassGain" min="0" max="2" step="0.1" value="1"></div>
+                <div><label>Treble</label><input type="range" id="trebleGain" min="0" max="2" step="0.1" value="1"></div>
+            </div>
+        </div>
+
+        <div>
+            <canvas id="emojiCanvas"></canvas>
+            <video id="video" loop crossorigin="anonymous"></video>
+            <canvas id="visualizerCanvas"></canvas>
+            
+            <div style="margin-top:15px; display: flex; gap: 10px;">
+                <input type="file" id="audioUpload" accept="audio/*">
+                <p style="font-size: 0.7rem; color: #555;">(Optional Audio Override)</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ================= ENGINE STATE ================= */
+const canvas = document.getElementById("emojiCanvas");
+const ctx = canvas.getContext("2d", { alpha: false });
+const video = document.getElementById("video");
+const visCanvas = document.getElementById("visualizerCanvas");
+const vCtx = visCanvas.getContext("2d");
+
+const upload = document.getElementById("videoUpload");
+const resSlider = document.getElementById("resSlider");
+const resLabel = document.getElementById("resLabel");
+const emojiMode = document.getElementById("emojiMode");
+const colorProfile = document.getElementById("colorProfile");
+
+let currentResolution = parseInt(resSlider.value);
+let isPlaying = false;
+let lastVideoTime = -1;
+let currentFontSize = null;
+let rainbowEnabled = false;
+let hue = 0;
+
+const MAX_INTERNAL_WIDTH = 480; 
+const ASCII_SET = Array.from({length: 95}, (_, i) => String.fromCharCode(32 + i));
+const BW_SET = ["⬛", "⬜"];
+const GLITCH_SET = ["?", "!", "@", "#", "$", "%", "X", "0", "1"];
+const THERMAL_SET = ["🟦", "🟩", "🟨", "🟧", "🟥"];
+const FULL_SET = ["⬛", "⬜", "🟥", "🟧", "🟨", "🟩", "🟦", "🔥", "✨", "🌑", "🌕"];
+
+const offCanvas = new OffscreenCanvas(1, 1);
+const offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
+
+/* ================= CORE FUNCTIONS ================= */
+
+function resizeCanvasToDisplaySize(canv, context) {
+    const rect = canv.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    if (canv.width !== Math.round(rect.width * dpr) || canv.height !== Math.round(rect.height * dpr)) {
+        canv.width = rect.width * dpr;
+        canv.height = rect.height * dpr;
+        return true;
+    }
+    return false;
+}
+
+function render(size) {
+    if (!video.videoWidth || video.readyState < 2) return;
+    if (video.currentTime === lastVideoTime) return;
+    lastVideoTime = video.currentTime;
+
+    const scale = Math.min(1, MAX_INTERNAL_WIDTH / video.videoWidth);
+    const cols = Math.floor((video.videoWidth * scale) / (size / 2));
+    const rows = Math.floor((video.videoHeight * scale) / (size / 2));
+
+    if (offCanvas.width !== cols || offCanvas.height !== rows) {
+        offCanvas.width = cols;
+        offCanvas.height = rows;
+    }
+
+    offCtx.drawImage(video, 0, 0, cols, rows);
+    const imageData = offCtx.getImageData(0, 0, cols, rows);
+    const data = new Uint32Array(imageData.data.buffer);
+
+    const rect = canvas.getBoundingClientRect();
+    const cellWidth = canvas.width / cols;
+    const cellHeight = canvas.height / rows;
+    const fontSize = Math.floor(cellHeight * 1.2);
+
+    if (currentFontSize !== fontSize) {
+        ctx.font = `${fontSize}px monospace`;
+        ctx.textBaseline = "top";
+        currentFontSize = fontSize;
+    }
+
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = 0; i < data.length; i++) {
+        const x = i % cols;
+        const y = (i / cols) | 0;
+        const p = data[i];
+        const r = p & 255, g = (p >> 8) & 255, b = (p >> 16) & 255;
+        const bright = (r * 0.299 + g * 0.587 + b * 0.114);
+        const norm = bright / 255;
+
+        let char;
+        const mode = emojiMode.value;
+        if (mode === "ascii" || mode === "ascii_blur") char = ASCII_SET[Math.floor(norm * (ASCII_SET.length - 1))];
+        else if (mode === "bw") char = norm > 0.5 ? BW_SET[1] : BW_SET[0];
+        else if (mode === "glitch") char = GLITCH_SET[Math.floor(Math.random() * GLITCH_SET.length)];
+        else if (mode === "thermal") char = THERMAL_SET[Math.floor(norm * (THERMAL_SET.length - 1))];
+        else char = FULL_SET[Math.floor(norm * (FULL_SET.length - 1))];
+
+        if (rainbowEnabled) {
+            hue += parseFloat(document.getElementById("rainbowSpeed").value) * 0.001;
+            ctx.fillStyle = `hsl(${(hue * 100) % 360}, 100%, 50%)`;
+        } else {
+            const cp = colorProfile.value;
+            ctx.fillStyle = cp === "matrix" ? `rgb(0,${bright},0)` : 
+                           cp === "cyber" ? `rgb(${bright},0,${bright * 0.6})` : 
+                           cp === "mono" ? `rgb(${bright},${bright},${bright})` : `rgb(${r},${g},${b})`;
+        }
+
+        ctx.globalAlpha = mode === "ascii_blur" ? 0.6 : 1.0;
+        ctx.fillText(char, x * cellWidth, y * cellHeight);
+    }
+}
+
+function engineLoop() {
+    if (isPlaying) render(currentResolution);
+    requestAnimationFrame(engineLoop);
+}
+
+/* ================= AUDIO LOGIC ================= */
+let audioCtx, analyser, source, dataArray;
+
+function initAudio(element) {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (source) source.disconnect();
+    analyser = audioCtx.createAnalyser();
+    source = audioCtx.createMediaElementSource(element);
+    source.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    dataArray = new Uint8Array(analyser.frequencyBinCount);
+}
+
+function drawVisualizer() {
+    requestAnimationFrame(drawVisualizer);
+    if (!analyser) return;
+    
+    resizeCanvasToDisplaySize(visCanvas, vCtx);
+    const w = visCanvas.width;
+    const h = visCanvas.height;
+    vCtx.clearRect(0, 0, w, h);
+
+    if (document.getElementById("visType").value === "wave") {
+        analyser.getByteTimeDomainData(dataArray);
+        vCtx.beginPath();
+        vCtx.strokeStyle = document.getElementById("visColor").value;
+        for (let i = 0; i < dataArray.length; i++) {
+            let x = (i / dataArray.length) * w;
+            let y = (dataArray[i] / 255) * h;
+            i === 0 ? vCtx.moveTo(x, y) : vCtx.lineTo(x, y);
+        }
+        vCtx.stroke();
+    } else {
+        analyser.getByteFrequencyData(dataArray);
+        const barWidth = w / 64;
+        for (let i = 0; i < 64; i++) {
+            const barH = (dataArray[i] / 255) * h;
+            vCtx.fillStyle = document.getElementById("visColor").value;
+            vCtx.fillRect(i * (barWidth + 1), h - barH, barWidth, barH);
+        }
+    }
+}
+
+/* ================= EVENTS ================= */
+upload.onchange = e => {
+    video.src = URL.createObjectURL(e.target.files[0]);
+    video.onloadedmetadata = () => {
+        resizeCanvasToDisplaySize(canvas, ctx);
+        isPlaying = true;
+        video.play();
+    };
+};
+
+document.getElementById("playBtn").onclick = () => {
+    if (video.paused) { video.play(); isPlaying = true; }
+    else { video.pause(); isPlaying = false; }
+};
+
+document.getElementById("exportBtn").onclick = () => {
+    const link = document.createElement('a');
+    link.download = 'emoji-frame.png';
+    link.href = canvas.toDataURL();
+    link.click();
+};
+
+resSlider.oninput = () => {
+    currentResolution = parseInt(resSlider.value);
+    resLabel.textContent = currentResolution + "px";
+};
+
+document.getElementById("toggleRainbow").onclick = (e) => {
+    rainbowEnabled = !rainbowEnabled;
+    e.target.textContent = rainbowEnabled ? "Rainbow ON" : "Rainbow OFF";
+};
+
+document.getElementById("audioUpload").onchange = e => {
+    const audio = new Audio(URL.createObjectURL(e.target.files[0]));
+    audio.play();
+    initAudio(audio);
+};
+
+video.onplay = () => initAudio(video);
+
+/* Fullscreen Logic */
+const goFS = (mode) => {
+    if (!document.fullscreenElement) {
+        document.querySelector(".app-container").requestFullscreen();
+        canvas.style.height = mode === 'stretch' ? "100vh" : "auto";
+    } else {
+        document.exitFullscreen();
+    }
+};
+document.getElementById("fullscreenFitBtn").onclick = () => goFS('fit');
+document.getElementById("fullscreenStretchBtn").onclick = () => goFS('stretch');
+
+/* Start loops */
+engineLoop();
+drawVisualizer();
+
+</script>
+</body>
+</html>
