@@ -345,27 +345,65 @@ function render() {
 function varColor(n) { return getComputedStyle(document.documentElement).getPropertyValue(n); }
 
 /** EVENTS **/
-document.getElementById("videoUpload").onchange = e => {
-    video.src = URL.createObjectURL(e.target.files[0]);
-    video.play(); isPlaying = true; initAudio(video); requestAnimationFrame(render);
-};
-document.getElementById("audioUpload").onchange = e => {
-    const a = new Audio(URL.createObjectURL(e.target.files[0]));
-    a.play(); initAudio(a);
-};
-document.getElementById("playBtn").onclick = () => {
-    video.paused ? video.play() : video.pause();
-    isPlaying = !video.paused;
-};
-document.getElementById("toggleRainbow").onclick = e => {
-    rainbowEnabled = !rainbowEnabled;
-    e.target.textContent = `Rainbow: ${rainbowEnabled ? 'ON' : 'OFF'}`;
-};
-document.getElementById("resSlider").oninput = e => {
-    document.getElementById("resLabel").textContent = e.target.value + "px";
-    document.getElementById("resWarning").style.display = e.target.value < 8 ? 'block' : 'none';
+/* --- Replace the EVENTS section in your script with this updated logic --- */
+
+/** SYNCED PLAYBACK LOGIC **/
+function updateUIState() {
+    const playBtn = document.getElementById("playBtn");
+    if (video.paused) {
+        isPlaying = false;
+        playBtn.textContent = "▶ RUN ENGINE";
+        playBtn.style.borderColor = "var(--neon-cyan)";
+    } else {
+        isPlaying = true;
+        playBtn.textContent = "⏸ PAUSE ENGINE";
+        playBtn.style.borderColor = "var(--neon-pink)";
+    }
+}
+
+// Handle video events directly for perfect sync
+video.onplay = () => {
+    isPlaying = true;
+    initAudio(video);
+    updateUIState();
 };
 
+video.onpause = () => {
+    isPlaying = false;
+    updateUIState();
+};
+
+video.onended = () => {
+    isPlaying = false;
+    updateUIState();
+};
+
+document.getElementById("playBtn").onclick = () => {
+    if (!video.src) return; // Don't run if no video loaded
+    if (video.paused) {
+        video.play().catch(e => console.error("Playback blocked:", e));
+    } else {
+        video.pause();
+    }
+};
+
+document.getElementById("videoUpload").onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    video.src = URL.createObjectURL(file);
+    // Auto-play on load
+    video.play().then(() => {
+        isPlaying = true;
+        initAudio(video);
+    }).catch(err => {
+        console.log("Auto-play blocked, waiting for user click.");
+        updateUIState();
+    });
+};
+
+/** START THE LOOP ONCE **/
+requestAnimationFrame(render);
 /** RECORDING **/
 document.getElementById("recordBtn").onclick = function() {
     if (recorder && recorder.state === "recording") {
