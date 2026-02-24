@@ -2,13 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>EMOJI_ENGINE_PRO_v4.5_ULTRA</title>
-
+<title>EMOJI_ENGINE_ULTRA_v4.6_RECORD</title>
 <style>
 :root {
   --neon-pink: #ff0055;
   --neon-cyan: #00f2ff;
-  --terminal-green: #00ff41;
   --bg-black: #050505;
   --panel-border: #222;
 }
@@ -18,357 +16,287 @@ body {
   color: #fff;
   font-family: 'Courier New', monospace;
   margin: 0;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 .app-container {
-  max-width: 1400px;
-  margin: 20px auto;
-  padding: 20px;
-  border: 1px solid var(--panel-border);
-  background: #0a0a0a;
-}
-
-.sidebar-layout {
   display: grid;
   grid-template-columns: 320px 1fr;
-  gap: 20px;
-  align-items: start;
+  height: 100vh;
 }
 
+/* Sidebar Styling */
 .controls-panel {
+  background: #0a0a0a;
   border-right: 1px solid var(--panel-border);
-  padding-right: 20px;
-  max-height: 90vh;
+  padding: 20px;
   overflow-y: auto;
+  font-size: 0.8rem;
 }
 
-.control-item { margin-bottom: 18px; }
-
-label { font-size: 0.8rem; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+.control-item { margin-bottom: 15px; }
+label { color: #888; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 5px; }
 
 select, input, button {
   width: 100%;
   background: #111;
   border: 1px solid #333;
   color: var(--neon-cyan);
-  padding: 10px;
-  margin-top: 5px;
+  padding: 8px;
   font-family: monospace;
   cursor: pointer;
+  box-sizing: border-box;
 }
 
 button:hover { background: #222; border-color: var(--neon-cyan); }
+#recordBtn.recording { background: var(--neon-pink); color: white; animation: pulse 1s infinite; }
 
-canvas {
-  display: block;
-  width: 100%;
-  border: 1px solid #222;
+@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+/* Main Display Area */
+.display-area {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   background: #000;
+  padding: 20px;
+  justify-content: center;
+  align-items: center;
+}
+
+canvas#emojiCanvas {
+  max-width: 100%;
+  max-height: 70vh;
+  border: 1px solid #222;
+  image-rendering: pixelated;
 }
 
 #visualizerCanvas {
-  height: 100px;
-  margin-top: 15px;
-  border: 1px dashed #333;
+  width: 100%;
+  height: 80px;
+  margin-top: 20px;
+  border-top: 1px solid #111;
 }
 
 video { display: none; }
-.warning { color: var(--neon-pink); font-size: 0.7rem; margin-top: 4px; }
-.eq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-
-hr { border: 0; border-top: 1px solid #222; margin: 20px 0; }
 </style>
 </head>
 <body>
 
 <div class="app-container">
-    <h2 style="color:var(--neon-cyan)">> EMOJI_ENGINE_ULTRA_v4.5</h2>
+    <div class="controls-panel">
+        <h2 style="color:var(--neon-cyan); margin-top:0;">> ENGINE_v4.6</h2>
+        
+        <div class="control-item">
+            <label>1. Load Video</label>
+            <input type="file" id="videoUpload" accept="video/*">
+        </div>
 
-    <div class="sidebar-layout">
-        <div class="controls-panel">
-            <div class="control-item">
-                <label>Video Source</label>
-                <input type="file" id="videoUpload" accept="video/*">
-            </div>
+        <div class="control-item">
+            <label>Pixel Density: <span id="resLabel">12px</span></label>
+            <input type="range" id="resSlider" min="6" max="40" step="2" value="12">
+        </div>
 
-            <div class="control-item">
-                <label>Pixel Density: <span id="resLabel">12px</span></label>
-                <input type="range" id="resSlider" min="4" max="50" step="2" value="12">
-                <div id="resWarning" class="warning" style="display:none">⚠ 4px mode is computationally expensive</div>
-            </div>
-
-            <div class="control-item">
-                <label>Mapping Algorithm</label>
-                <select id="emojiMode">
-                    <option value="full">FULL_EMOJI_MATRIX</option>
-                    <option value="ascii">ASCII_CLASSIC</option>
-                    <option value="bw">BINARY_SQUARES</option>
-                    <option value="glitch">GLITCH_CORE</option>
-                    <option value="thermal">THERMAL_SIGHT</option>
-                    <option value="ascii_blur">ASCII_BLUR</option>
-                </select>
-            </div>
-
-            <div class="control-item">
-                <label>Color Profile</label>
-                <select id="colorProfile">
-                    <option value="source">SOURCE</option>
-                    <option value="matrix">MATRIX</option>
-                    <option value="cyber">CYBER</option>
-                    <option value="mono">MONO</option>
-                </select>
-            </div>
-
-            <button id="playBtn">RUN_ENGINE</button>
-            <button id="exportBtn">EXPORT_FRAME</button>
-            <div class="eq-grid">
-                <button id="fullscreenFitBtn">FIT</button>
-                <button id="fullscreenStretchBtn">STRETCH</button>
-            </div>
-
-            <hr>
-            <label>Audio Visualization</label>
-            <select id="visType">
-                <option value="bars">Bars</option>
-                <option value="wave">Wave</option>
+        <div class="control-item">
+            <label>Visual Mode</label>
+            <select id="emojiMode">
+                <option value="full">FULL_MATRIX</option>
+                <option value="ascii">ASCII_CLASSIC</option>
+                <option value="thermal">THERMAL</option>
+                <option value="glitch">GLITCH_CORE</option>
             </select>
-            <input type="color" id="visColor" value="#00f2ff">
-            
-            <button id="toggleRainbow" style="margin-top:10px;">Rainbow OFF</button>
-            <label>Rainbow Speed</label>
-            <input type="range" id="rainbowSpeed" min="1" max="30" value="8">
-
-            <div class="eq-grid">
-                <div><label>Bass</label><input type="range" id="bassGain" min="0" max="2" step="0.1" value="1"></div>
-                <div><label>Treble</label><input type="range" id="trebleGain" min="0" max="2" step="0.1" value="1"></div>
-            </div>
         </div>
 
-        <div>
-            <canvas id="emojiCanvas"></canvas>
-            <video id="video" loop crossorigin="anonymous"></video>
-            <canvas id="visualizerCanvas"></canvas>
-            
-            <div style="margin-top:15px; display: flex; gap: 10px;">
-                <input type="file" id="audioUpload" accept="audio/*">
-                <p style="font-size: 0.7rem; color: #555;">(Optional Audio Override)</p>
-            </div>
+        <div class="control-item">
+            <label>Color Profile</label>
+            <select id="colorProfile">
+                <option value="source">SOURCE</option>
+                <option value="matrix">MATRIX_GREEN</option>
+                <option value="cyber">CYBER_PUNK</option>
+                <option value="mono">MONOCHROME</option>
+            </select>
         </div>
+
+        <button id="playBtn">START / STOP</button>
+        <button id="recordBtn" style="margin-top:10px;">🔴 RECORD OUTPUT</button>
+        
+        <hr style="border:0; border-top:1px solid #222; margin:20px 0;">
+        
+        <label>Audio Override</label>
+        <input type="file" id="audioUpload" accept="audio/*">
+        
+        <div class="control-item" style="margin-top:15px;">
+            <button id="toggleRainbow">Rainbow: OFF</button>
+        </div>
+    </div>
+
+    <div class="display-area">
+        <canvas id="emojiCanvas"></canvas>
+        <canvas id="visualizerCanvas"></canvas>
+        <video id="video" loop crossorigin="anonymous"></video>
     </div>
 </div>
 
 <script>
-/* ================= ENGINE STATE ================= */
+/** ENGINE CORE **/
 const canvas = document.getElementById("emojiCanvas");
 const ctx = canvas.getContext("2d", { alpha: false });
 const video = document.getElementById("video");
 const visCanvas = document.getElementById("visualizerCanvas");
 const vCtx = visCanvas.getContext("2d");
 
-const upload = document.getElementById("videoUpload");
-const resSlider = document.getElementById("resSlider");
-const resLabel = document.getElementById("resLabel");
-const emojiMode = document.getElementById("emojiMode");
-const colorProfile = document.getElementById("colorProfile");
-
-let currentResolution = parseInt(resSlider.value);
+// State
 let isPlaying = false;
-let lastVideoTime = -1;
-let currentFontSize = null;
 let rainbowEnabled = false;
 let hue = 0;
+let recorder = null;
+let recordedChunks = [];
 
-const MAX_INTERNAL_WIDTH = 480; 
-const ASCII_SET = Array.from({length: 95}, (_, i) => String.fromCharCode(32 + i));
-const BW_SET = ["⬛", "⬜"];
-const GLITCH_SET = ["?", "!", "@", "#", "$", "%", "X", "0", "1"];
+const ASCII_SET = " .:-=+*#%@".split("");
 const THERMAL_SET = ["🟦", "🟩", "🟨", "🟧", "🟥"];
-const FULL_SET = ["⬛", "⬜", "🟥", "🟧", "🟨", "🟩", "🟦", "🔥", "✨", "🌑", "🌕"];
+const FULL_SET = ["⬛", "🌑", "🌕", "🔥", "✨", "💎"];
 
+/** AUDIO SYSTEM (SINGLETON PATTERN) **/
+let audioCtx, analyser, sourceNode;
+
+function setupAudio(element) {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    // Crucial Fix: Don't create multiple sources for the same element
+    if (element.audioSourceCreated) return; 
+
+    const source = audioCtx.createMediaElementSource(element);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 128;
+    source.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    
+    element.audioSourceCreated = true;
+}
+
+/** RENDERING ENGINE **/
 const offCanvas = new OffscreenCanvas(1, 1);
 const offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
 
-/* ================= CORE FUNCTIONS ================= */
+function renderFrame() {
+    if (!isPlaying || video.readyState < 2) return;
 
-function resizeCanvasToDisplaySize(canv, context) {
-    const rect = canv.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    if (canv.width !== Math.round(rect.width * dpr) || canv.height !== Math.round(rect.height * dpr)) {
-        canv.width = rect.width * dpr;
-        canv.height = rect.height * dpr;
-        return true;
-    }
-    return false;
-}
+    const size = parseInt(document.getElementById("resSlider").value);
+    const scale = 0.5; // Internal downscale for speed
+    const cols = Math.floor((video.videoWidth * scale) / (size/2));
+    const rows = Math.floor((video.videoHeight * scale) / (size/2));
 
-function render(size) {
-    if (!video.videoWidth || video.readyState < 2) return;
-    if (video.currentTime === lastVideoTime) return;
-    lastVideoTime = video.currentTime;
-
-    const scale = Math.min(1, MAX_INTERNAL_WIDTH / video.videoWidth);
-    const cols = Math.floor((video.videoWidth * scale) / (size / 2));
-    const rows = Math.floor((video.videoHeight * scale) / (size / 2));
-
-    if (offCanvas.width !== cols || offCanvas.height !== rows) {
-        offCanvas.width = cols;
-        offCanvas.height = rows;
-    }
+    if (offCanvas.width !== cols) { offCanvas.width = cols; offCanvas.height = rows; }
+    if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
 
     offCtx.drawImage(video, 0, 0, cols, rows);
-    const imageData = offCtx.getImageData(0, 0, cols, rows);
-    const data = new Uint32Array(imageData.data.buffer);
-
-    const rect = canvas.getBoundingClientRect();
-    const cellWidth = canvas.width / cols;
-    const cellHeight = canvas.height / rows;
-    const fontSize = Math.floor(cellHeight * 1.2);
-
-    if (currentFontSize !== fontSize) {
-        ctx.font = `${fontSize}px monospace`;
-        ctx.textBaseline = "top";
-        currentFontSize = fontSize;
-    }
+    const pixels = offCtx.getImageData(0, 0, cols, rows).data;
 
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    for (let i = 0; i < data.length; i++) {
-        const x = i % cols;
-        const y = (i / cols) | 0;
-        const p = data[i];
-        const r = p & 255, g = (p >> 8) & 255, b = (p >> 16) & 255;
-        const bright = (r * 0.299 + g * 0.587 + b * 0.114);
-        const norm = bright / 255;
+    const cellW = canvas.width / cols;
+    const cellH = canvas.height / rows;
+    ctx.font = `${cellH * 1.2}px monospace`;
+    ctx.textBaseline = "top";
 
-        let char;
-        const mode = emojiMode.value;
-        if (mode === "ascii" || mode === "ascii_blur") char = ASCII_SET[Math.floor(norm * (ASCII_SET.length - 1))];
-        else if (mode === "bw") char = norm > 0.5 ? BW_SET[1] : BW_SET[0];
-        else if (mode === "glitch") char = GLITCH_SET[Math.floor(Math.random() * GLITCH_SET.length)];
-        else if (mode === "thermal") char = THERMAL_SET[Math.floor(norm * (THERMAL_SET.length - 1))];
-        else char = FULL_SET[Math.floor(norm * (FULL_SET.length - 1))];
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const i = (y * cols + x) * 4;
+            const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+            const avg = (r + g + b) / 3;
+            const norm = avg / 255;
 
-        if (rainbowEnabled) {
-            hue += parseFloat(document.getElementById("rainbowSpeed").value) * 0.001;
-            ctx.fillStyle = `hsl(${(hue * 100) % 360}, 100%, 50%)`;
-        } else {
-            const cp = colorProfile.value;
-            ctx.fillStyle = cp === "matrix" ? `rgb(0,${bright},0)` : 
-                           cp === "cyber" ? `rgb(${bright},0,${bright * 0.6})` : 
-                           cp === "mono" ? `rgb(${bright},${bright},${bright})` : `rgb(${r},${g},${b})`;
+            // Mode Logic
+            let char = "";
+            const mode = document.getElementById("emojiMode").value;
+            if (mode === "ascii") char = ASCII_SET[Math.floor(norm * (ASCII_SET.length - 1))];
+            else if (mode === "thermal") char = THERMAL_SET[Math.floor(norm * (THERMAL_SET.length - 1))];
+            else char = FULL_SET[Math.floor(norm * (FULL_SET.length - 1))];
+
+            // Color Logic
+            if (rainbowEnabled) {
+                hue += 0.05;
+                ctx.fillStyle = `hsl(${(hue + x) % 360}, 70%, 50%)`;
+            } else {
+                const profile = document.getElementById("colorProfile").value;
+                if (profile === "matrix") ctx.fillStyle = `rgb(0, ${avg}, 0)`;
+                else if (profile === "cyber") ctx.fillStyle = `rgb(${avg}, 0, ${avg})`;
+                else if (profile === "mono") ctx.fillStyle = `rgb(${avg}, ${avg}, ${avg})`;
+                else ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+            }
+
+            ctx.fillText(char, x * cellW, y * cellH);
         }
-
-        ctx.globalAlpha = mode === "ascii_blur" ? 0.6 : 1.0;
-        ctx.fillText(char, x * cellWidth, y * cellHeight);
     }
-}
-
-function engineLoop() {
-    if (isPlaying) render(currentResolution);
-    requestAnimationFrame(engineLoop);
-}
-
-/* ================= AUDIO LOGIC ================= */
-let audioCtx, analyser, source, dataArray;
-
-function initAudio(element) {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (source) source.disconnect();
-    analyser = audioCtx.createAnalyser();
-    source = audioCtx.createMediaElementSource(element);
-    source.connect(analyser);
-    analyser.connect(audioCtx.destination);
-    dataArray = new Uint8Array(analyser.frequencyBinCount);
-}
-
-function drawVisualizer() {
-    requestAnimationFrame(drawVisualizer);
-    if (!analyser) return;
     
-    resizeCanvasToDisplaySize(visCanvas, vCtx);
-    const w = visCanvas.width;
-    const h = visCanvas.height;
-    vCtx.clearRect(0, 0, w, h);
-
-    if (document.getElementById("visType").value === "wave") {
-        analyser.getByteTimeDomainData(dataArray);
-        vCtx.beginPath();
-        vCtx.strokeStyle = document.getElementById("visColor").value;
-        for (let i = 0; i < dataArray.length; i++) {
-            let x = (i / dataArray.length) * w;
-            let y = (dataArray[i] / 255) * h;
-            i === 0 ? vCtx.moveTo(x, y) : vCtx.lineTo(x, y);
-        }
-        vCtx.stroke();
-    } else {
-        analyser.getByteFrequencyData(dataArray);
-        const barWidth = w / 64;
-        for (let i = 0; i < 64; i++) {
-            const barH = (dataArray[i] / 255) * h;
-            vCtx.fillStyle = document.getElementById("visColor").value;
-            vCtx.fillRect(i * (barWidth + 1), h - barH, barWidth, barH);
-        }
+    // Draw Audio Visualizer
+    if (analyser) {
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(data);
+        vCtx.clearRect(0, 0, visCanvas.width, visCanvas.height);
+        vCtx.fillStyle = document.getElementById("colorProfile").value === "matrix" ? "#0f0" : "#00f2ff";
+        const bw = visCanvas.width / data.length;
+        data.forEach((v, i) => vCtx.fillRect(i * bw, 80 - (v/4), bw - 1, v/4));
     }
+
+    requestAnimationFrame(renderFrame);
 }
 
-/* ================= EVENTS ================= */
-upload.onchange = e => {
+/** INTERACTION **/
+document.getElementById("videoUpload").onchange = e => {
     video.src = URL.createObjectURL(e.target.files[0]);
-    video.onloadedmetadata = () => {
-        resizeCanvasToDisplaySize(canvas, ctx);
-        isPlaying = true;
-        video.play();
-    };
+    video.play();
+    isPlaying = true;
+    setupAudio(video);
+    requestAnimationFrame(renderFrame);
 };
 
 document.getElementById("playBtn").onclick = () => {
-    if (video.paused) { video.play(); isPlaying = true; }
+    if (video.paused) { video.play(); isPlaying = true; requestAnimationFrame(renderFrame); }
     else { video.pause(); isPlaying = false; }
 };
 
-document.getElementById("exportBtn").onclick = () => {
-    const link = document.createElement('a');
-    link.download = 'emoji-frame.png';
-    link.href = canvas.toDataURL();
-    link.click();
-};
-
-resSlider.oninput = () => {
-    currentResolution = parseInt(resSlider.value);
-    resLabel.textContent = currentResolution + "px";
-};
-
-document.getElementById("toggleRainbow").onclick = (e) => {
+document.getElementById("toggleRainbow").onclick = e => {
     rainbowEnabled = !rainbowEnabled;
-    e.target.textContent = rainbowEnabled ? "Rainbow ON" : "Rainbow OFF";
+    e.target.textContent = `Rainbow: ${rainbowEnabled ? 'ON' : 'OFF'}`;
 };
 
-document.getElementById("audioUpload").onchange = e => {
-    const audio = new Audio(URL.createObjectURL(e.target.files[0]));
-    audio.play();
-    initAudio(audio);
-};
-
-video.onplay = () => initAudio(video);
-
-/* Fullscreen Logic */
-const goFS = (mode) => {
-    if (!document.fullscreenElement) {
-        document.querySelector(".app-container").requestFullscreen();
-        canvas.style.height = mode === 'stretch' ? "100vh" : "auto";
+/** RECORDING LOGIC **/
+const recordBtn = document.getElementById("recordBtn");
+recordBtn.onclick = () => {
+    if (recorder && recorder.state === "recording") {
+        recorder.stop();
+        recordBtn.textContent = "🔴 RECORD OUTPUT";
+        recordBtn.classList.remove("recording");
     } else {
-        document.exitFullscreen();
+        recordedChunks = [];
+        const stream = canvas.captureStream(30);
+        
+        // Add audio if available
+        if (audioCtx && analyser) {
+            const dest = audioCtx.createMediaStreamDestination();
+            sourceNode = audioCtx.createMediaElementSource(video); // Re-connect logic
+            // (Simplified for this version)
+        }
+
+        recorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp9' });
+        recorder.ondataavailable = e => recordedChunks.push(e.data);
+        recorder.onstop = () => {
+            const blob = new Blob(recordedChunks, { type: "video/webm" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = "emoji_capture.webm"; a.click();
+        };
+        recorder.start();
+        recordBtn.textContent = "⏹ STOP RECORDING";
+        recordBtn.classList.add("recording");
     }
 };
-document.getElementById("fullscreenFitBtn").onclick = () => goFS('fit');
-document.getElementById("fullscreenStretchBtn").onclick = () => goFS('stretch');
 
-/* Start loops */
-engineLoop();
-drawVisualizer();
-
+document.getElementById("resSlider").oninput = e => {
+    document.getElementById("resLabel").textContent = e.target.value + "px";
+};
 </script>
 </body>
 </html>
